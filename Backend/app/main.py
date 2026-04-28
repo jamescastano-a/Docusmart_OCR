@@ -34,6 +34,11 @@ app = FastAPI(
     redoc_url="/api/redoc",
 )
 
+
+@app.get("/")
+def read_root():
+    return {"message": "Bienvenido a Docusmart OCR API"}
+
 # ─── CORS ────────────────────────────────────────────────────────────────────
 app.add_middleware(
     CORSMiddleware,
