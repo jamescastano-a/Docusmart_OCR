@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuFlow — Gestión Documental Inteligente</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+<!-- ════════════════ SIDEBAR ════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar__brand">
+    <span class="brand-icon">⬡</span>
+    <span class="brand-name">DocuFlow</span>
+  </div>
+
+  <nav class="sidebar__nav">
+    <button class="nav-item active" data-view="upload">
+      <span class="nav-icon">↑</span>
+      <span>Cargar</span>
+    </button>
+    <button class="nav-item" data-view="search">
+      <span class="nav-icon">◎</span>
+      <span>Buscar</span>
+    </button>
+    <button class="nav-item" data-view="documents">
+      <span class="nav-icon">▤</span>
+      <span>Documentos</span>
+    </button>
+    <button class="nav-item" data-view="tags">
+      <span class="nav-icon">◈</span>
+      <span>Etiquetas</span>
+    </button>
+  </nav>
+
+  <div class="sidebar__stats" id="sidebarStats">
+    <div class="stat-pill">
+      <span class="stat-val" id="statDocs">—</span>
+      <span class="stat-lbl">docs</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-val" id="statTags">—</span>
+      <span class="stat-lbl">tags</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-val" id="statSize">—</span>
+      <span class="stat-lbl">MB</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ════════════════ MAIN ════════════════ -->
+<main class="main">
+
+  <!-- ── TOAST ── -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ══════════ VIEW: UPLOAD ══════════ -->
+  <section class="view active" id="view-upload">
+    <header class="view-header">
+      <h1>Cargar Documento</h1>
+      <p class="view-sub">PDF, JPG o PNG — OCR automático con Tesseract</p>
+    </header>
+
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-zone__inner">
+        <div class="upload-zone__icon">⬡</div>
+        <p class="upload-zone__text">Arrastra un archivo aquí</p>
+        <p class="upload-zone__hint">o haz clic para seleccionar</p>
+        <p class="upload-zone__formats">PDF · JPG · PNG — máx. 20MB</p>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" hidden />
+    </div>
+
+    <div class="upload-preview" id="uploadPreview" hidden>
+      <div class="file-chip" id="fileChip"></div>
+      <button class="btn btn--primary" id="btnUpload">
+        <span class="btn-text">Procesar con OCR</span>
+        <span class="btn-icon">→</span>
+      </button>
+      <button class="btn btn--ghost" id="btnCancelUpload">Cancelar</button>
+    </div>
+
+    <div class="upload-progress" id="uploadProgress" hidden>
+      <div class="progress-bar"><div class="progress-bar__fill" id="progressFill"></div></div>
+      <p class="progress-label" id="progressLabel">Extrayendo texto...</p>
+    </div>
+
+    <div class="upload-result card" id="uploadResult" hidden></div>
+  </section>
+
+  <!-- ══════════ VIEW: SEARCH ══════════ -->
+  <section class="view" id="view-search">
+    <header class="view-header">
+      <h1>Buscar</h1>
+      <p class="view-sub">Búsqueda por contenido textual extraído con OCR</p>
+    </header>
+
+    <div class="search-box">
+      <span class="search-box__icon">◎</span>
+      <input
+        type="text"
+        class="search-input"
+        id="searchInput"
+        placeholder="Buscar en el contenido de los documentos..."
+        autocomplete="off"
+      />
+      <button class="btn btn--primary" id="btnSearch">Buscar</button>
+    </div>
+
+    <div id="searchMeta" class="search-meta" hidden></div>
+    <div id="searchResults" class="results-grid"></div>
+  </section>
+
+  <!-- ══════════ VIEW: DOCUMENTS ══════════ -->
+  <section class="view" id="view-documents">
+    <header class="view-header">
+      <h1>Documentos</h1>
+      <p class="view-sub">Todos los documentos almacenados</p>
+    </header>
+    <div id="docsList" class="results-grid"></div>
+  </section>
+
+  <!-- ══════════ VIEW: TAGS ══════════ -->
+  <section class="view" id="view-tags">
+    <header class="view-header">
+      <h1>Etiquetas</h1>
+      <p class="view-sub">Clasifica y organiza tus documentos</p>
+    </header>
+
+    <div class="tag-create card">
+      <h3>Nueva etiqueta</h3>
+      <div class="tag-form">
+        <input type="text" class="input" id="tagName" placeholder="Nombre de la etiqueta" maxlength="100" />
+        <div class="color-picker-group">
+          <label class="color-label">Color</label>
+          <input type="color" id="tagColor" value="#6366f1" />
+        </div>
+        <button class="btn btn--primary" id="btnCreateTag">Crear</button>
+      </div>
+    </div>
+
+    <div id="tagsList" class="tags-grid"></div>
+  </section>
+
+</main>
+
+<!-- ════════════ MODAL: DETALLE DE DOCUMENTO ════════════ -->
+<div class="modal-overlay" id="modalOverlay" hidden>
+  <div class="modal" id="modal">
+    <button class="modal__close" id="modalClose">✕</button>
+    <div class="modal__content" id="modalContent"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

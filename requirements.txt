@@ -1,0 +1,29 @@
+# ─── DocuFlow - Dependencias Python ──────────────────────────────────────────
+# Instalar con: pip install -r requirements.txt
+#
+# Dependencias del sistema (instalar antes de pip install):
+#   sudo apt update
+#   sudo apt install -y tesseract-ocr tesseract-ocr-spa poppler-utils
+#
+# Verificar instalación de Tesseract:
+#   tesseract --version
+#   tesseract --list-langs  (debe mostrar 'spa' y 'eng')
+
+# ─── Framework web ───────────────────────────────────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+
+# ─── Base de datos ───────────────────────────────────────────────────────────
+sqlalchemy==2.0.30
+
+# ─── Validación de datos ─────────────────────────────────────────────────────
+pydantic==2.7.4
+
+# ─── OCR y procesamiento de imágenes ─────────────────────────────────────────
+pytesseract==0.3.10      # Wrapper Python para Tesseract
+Pillow==10.3.0           # Manipulación de imágenes (PIL)
+pdf2image==1.17.0        # Conversión PDF → imagen (requiere poppler)
+PyMuPDF==1.24.5          # Extracción directa de texto en PDFs digitales (fitz)
+
+# ─── Utilidades ──────────────────────────────────────────────────────────────
+python-multipart==0.0.9  # Soporte para Form y File uploads en FastAPI
