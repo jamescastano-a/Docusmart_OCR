@@ -97,10 +97,21 @@
   <section class="view" id="view-search">
     <header class="view-header">
       <h1>Buscar</h1>
-      <p class="view-sub">Búsqueda por contenido textual extraído con OCR</p>
+      <p class="view-sub">Búsqueda por contenido OCR o por etiqueta</p>
     </header>
 
-    <div class="search-box">
+    <!-- Selector de modo -->
+    <div class="search-mode-row">
+      <button class="mode-btn mode-btn--active" id="searchModeText">
+        <span>◎</span> Por contenido
+      </button>
+      <button class="mode-btn" id="searchModeTag">
+        <span>◈</span> Por etiqueta
+      </button>
+    </div>
+
+    <!-- Modo: texto -->
+    <div class="search-box" id="searchBox">
       <span class="search-box__icon">◎</span>
       <input
         type="text"
@@ -110,6 +121,14 @@
         autocomplete="off"
       />
       <button class="btn btn--primary" id="btnSearch">Buscar</button>
+    </div>
+
+    <!-- Modo: etiqueta -->
+    <div class="tag-filter-row" id="tagFilterRow" hidden>
+      <span class="search-box__icon">◈</span>
+      <select class="select tag-filter-select" id="tagFilterSelect">
+        <option value="">— Seleccionar etiqueta —</option>
+      </select>
     </div>
 
     <div id="searchMeta" class="search-meta" hidden></div>

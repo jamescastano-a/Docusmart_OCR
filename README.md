@@ -439,6 +439,6 @@ SQLite tiene limitaciones con escrituras concurrentes. Para múltiples usuarios 
 
 ## Autor
 
-Sistema desarrollado como proyecto de formación en Ingeniería de Software, con enfoque en analítica de datos y gestión documental inteligente.
+Sistema desarrollado como Práctica Profesional en Ingeniería de Software, con enfoque en analítica de datos y gestión documental inteligente. James Castaño Aldana - Canditado a Ingeniero de Software
 
 **Tecnologías clave:** Python · FastAPI · SQLAlchemy · Tesseract OCR · Vanilla JS

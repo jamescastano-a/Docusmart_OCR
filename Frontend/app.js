@@ -26,6 +26,8 @@ const CONFIG = {
 const State = {
   allTags: [],           // Cache de etiquetas (evitar requests redundantes)
   currentDocId: null,    // ID del documento abierto en el modal
+  currentTagId: null,    // ID de la etiqueta abierta en el modal de etiqueta
+  searchMode: 'text',    // 'text' | 'tag' — modo activo en la vista de búsqueda
 };
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -305,19 +307,79 @@ function renderUploadResult(doc, container) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════
-   VISTA: BÚSQUEDA
+   VISTA: BÚSQUEDA (texto + por etiqueta)
    ════════════════════════════════════════════════════════════════════════ */
 function initSearchView() {
   const input = document.getElementById('searchInput');
   const btn = document.getElementById('btnSearch');
+  const modeText = document.getElementById('searchModeText');
+  const modeTag = document.getElementById('searchModeTag');
+  const tagFilterRow = document.getElementById('tagFilterRow');
+  const tagFilterSelect = document.getElementById('tagFilterSelect');
 
-  const doSearch = () => performSearch(input.value.trim());
+  // Alternar modo
+  modeText.addEventListener('click', () => setSearchMode('text'));
+  modeTag.addEventListener('click', () => {
+    setSearchMode('tag');
+    // Poblar el select con las etiquetas actuales
+    populateTagFilterSelect();
+  });
+
+  const doSearch = () => {
+    if (State.searchMode === 'text') {
+      performTextSearch(input.value.trim());
+    } else {
+      const tagId = tagFilterSelect.value;
+      const tagName = tagFilterSelect.options[tagFilterSelect.selectedIndex]?.text || '';
+      if (!tagId) { showToast('Selecciona una etiqueta para filtrar', 'error'); return; }
+      performTagSearch(tagId, tagName);
+    }
+  };
 
   btn.addEventListener('click', doSearch);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+  tagFilterSelect.addEventListener('change', doSearch);
 }
 
-async function performSearch(query) {
+function setSearchMode(mode) {
+  State.searchMode = mode;
+  const modeText = document.getElementById('searchModeText');
+  const modeTag = document.getElementById('searchModeTag');
+  const searchBox = document.getElementById('searchBox');
+  const tagFilterRow = document.getElementById('tagFilterRow');
+  const searchMeta = document.getElementById('searchMeta');
+  const searchResults = document.getElementById('searchResults');
+
+  if (mode === 'text') {
+    modeText.classList.add('mode-btn--active');
+    modeTag.classList.remove('mode-btn--active');
+    searchBox.hidden = false;
+    tagFilterRow.hidden = true;
+  } else {
+    modeTag.classList.add('mode-btn--active');
+    modeText.classList.remove('mode-btn--active');
+    searchBox.hidden = true;
+    tagFilterRow.hidden = false;
+  }
+
+  // Limpiar resultados anteriores al cambiar de modo
+  searchMeta.hidden = true;
+  searchResults.innerHTML = '';
+}
+
+async function populateTagFilterSelect() {
+  const select = document.getElementById('tagFilterSelect');
+  try {
+    const tags = await API.get('/tags');
+    State.allTags = tags;
+    select.innerHTML = `<option value="">— Seleccionar etiqueta —</option>` +
+      tags.map(t => `<option value="${t.id}">${t.name} (${t.documents?.length ?? 0} docs)</option>`).join('');
+  } catch {
+    showToast('No se pudieron cargar las etiquetas', 'error');
+  }
+}
+
+async function performTextSearch(query) {
   if (!query || query.length < 2) {
     showToast('Ingresa al menos 2 caracteres para buscar', 'error');
     return;
@@ -333,7 +395,7 @@ async function performSearch(query) {
     const data = await API.get(`/search?q=${encodeURIComponent(query)}&limit=20`);
 
     meta.hidden = false;
-    meta.innerHTML = `Búsqueda: <span>"${query}"</span> — <span>${data.total}</span> resultado${data.total !== 1 ? 's' : ''} encontrado${data.total !== 1 ? 's' : ''}`;
+    meta.innerHTML = `Texto: <span>"${query}"</span> — <span>${data.total}</span> resultado${data.total !== 1 ? 's' : ''} encontrado${data.total !== 1 ? 's' : ''}`;
 
     if (data.results.length === 0) {
       grid.innerHTML = `
@@ -345,12 +407,40 @@ async function performSearch(query) {
     }
 
     grid.innerHTML = '';
-    data.results.forEach(result => {
-      grid.appendChild(renderSearchResultCard(result));
-    });
+    data.results.forEach(result => grid.appendChild(renderSearchResultCard(result)));
   } catch (err) {
     grid.innerHTML = '';
     showToast(`Error en búsqueda: ${err.message}`, 'error');
+  }
+}
+
+async function performTagSearch(tagId, tagName) {
+  const meta = document.getElementById('searchMeta');
+  const grid = document.getElementById('searchResults');
+
+  grid.innerHTML = `<div style="text-align:center;padding:40px"><div class="spinner"></div></div>`;
+  meta.hidden = true;
+
+  try {
+    const docs = await API.get(`/tags/${tagId}/documents`);
+
+    meta.hidden = false;
+    meta.innerHTML = `Etiqueta: <span>"${tagName}"</span> — <span>${docs.length}</span> documento${docs.length !== 1 ? 's' : ''} encontrado${docs.length !== 1 ? 's' : ''}`;
+
+    if (docs.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <span class="empty-state__icon">◈</span>
+          <p class="empty-state__text">La etiqueta "${tagName}" no tiene documentos asignados</p>
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = '';
+    docs.forEach(doc => grid.appendChild(renderDocumentCard(doc)));
+  } catch (err) {
+    grid.innerHTML = '';
+    showToast(`Error filtrando por etiqueta: ${err.message}`, 'error');
   }
 }
 
@@ -466,11 +556,8 @@ async function loadTags() {
 function renderTagCard(tag) {
   const card = document.createElement('div');
   card.className = 'tag-card';
-
-  const swatch = document.createElement('div');
-  swatch.className = 'tag-card__swatch';
-  swatch.style.background = tag.color;
-  swatch.style.color = tag.color;
+  card.style.cursor = 'pointer';
+  card.title = `Ver documentos de "${tag.name}"`;
 
   card.innerHTML = `
     <div class="tag-card__info">
@@ -480,8 +567,17 @@ function renderTagCard(tag) {
         <div class="tag-card__count">${tag.documents?.length ?? 0} documentos</div>
       </div>
     </div>
-    <button class="btn btn--danger btn--sm" data-tag-delete="${tag.id}">✕</button>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span class="tag-card__view-hint">Ver docs →</span>
+      <button class="btn btn--danger btn--sm" data-tag-delete="${tag.id}" title="Eliminar etiqueta">✕</button>
+    </div>
   `;
+
+  // Click en la card (no en el botón de eliminar) → abrir modal de etiqueta
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('[data-tag-delete]')) return;
+    openTagModal(tag);
+  });
 
   card.querySelector('[data-tag-delete]').addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -497,6 +593,133 @@ function renderTagCard(tag) {
   });
 
   return card;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   MODAL: DOCUMENTOS DE UNA ETIQUETA
+   ════════════════════════════════════════════════════════════════════════ */
+async function openTagModal(tag) {
+  State.currentTagId = tag.id;
+  const overlay = document.getElementById('modalOverlay');
+  const content = document.getElementById('modalContent');
+
+  overlay.hidden = false;
+  content.innerHTML = `<div style="text-align:center;padding:40px"><div class="spinner"></div></div>`;
+
+  try {
+    const docs = await API.get(`/tags/${tag.id}/documents`);
+    renderTagModal(tag, docs);
+  } catch (err) {
+    content.innerHTML = `<p style="color:var(--neon-red)">Error cargando documentos: ${err.message}</p>`;
+  }
+}
+
+function renderTagModal(tag, docs) {
+  const content = document.getElementById('modalContent');
+  const hex = tag.color || '#6366f1';
+  const rgb = hexToRgb(hex);
+  const bg = rgb ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.12)` : 'rgba(124,108,252,0.12)';
+  const border = rgb ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.3)` : 'rgba(124,108,252,0.3)';
+
+  content.innerHTML = '';
+
+  // ── Encabezado de la etiqueta
+  const header = document.createElement('div');
+  header.style.cssText = 'display:flex;align-items:center;gap:14px;margin-bottom:20px;';
+  header.innerHTML = `
+    <div style="width:18px;height:18px;border-radius:50%;background:${hex};box-shadow:0 0 10px ${hex};flex-shrink:0;"></div>
+    <div>
+      <div class="modal__title" style="margin-bottom:4px;">${tag.name}</div>
+      <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);">
+        ${docs.length} documento${docs.length !== 1 ? 's' : ''} en esta categoría
+      </div>
+    </div>
+  `;
+  content.appendChild(header);
+
+  // ── Botón: buscar por esta etiqueta
+  const actionRow = document.createElement('div');
+  actionRow.style.cssText = 'display:flex;gap:8px;margin-bottom:24px;';
+  actionRow.innerHTML = `
+    <button class="btn btn--ghost btn--sm" id="btnGoToTagSearch" style="border-color:${border};color:${hex};">
+      ◎ Buscar por esta etiqueta
+    </button>
+  `;
+  content.appendChild(actionRow);
+
+  actionRow.querySelector('#btnGoToTagSearch').addEventListener('click', () => {
+    closeModal();
+    setView('search');
+    setSearchMode('tag');
+    populateTagFilterSelect().then(() => {
+      const select = document.getElementById('tagFilterSelect');
+      select.value = tag.id;
+      performTagSearch(tag.id, tag.name);
+    });
+  });
+
+  // ── Lista de documentos
+  const section = document.createElement('div');
+  section.className = 'modal__section';
+  section.innerHTML = `<div class="modal__section-title">Documentos</div>`;
+
+  if (docs.length === 0) {
+    section.innerHTML += `
+      <div class="empty-state" style="padding:32px 0;">
+        <span class="empty-state__icon">▤</span>
+        <p class="empty-state__text">Ningún documento tiene esta etiqueta aún</p>
+      </div>`;
+  } else {
+    const list = document.createElement('div');
+    list.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+
+    docs.forEach(doc => {
+      const ocrOk = doc.ocr_status === 'success';
+      const item = document.createElement('div');
+      item.style.cssText = `
+        background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);
+        padding:12px 16px;cursor:pointer;transition:border-color 0.15s;
+        display:flex;align-items:center;justify-content:space-between;gap:12px;
+      `;
+      item.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <span class="badge badge--${doc.file_type}">${doc.file_type.toUpperCase()}</span>
+          <span style="font-size:0.875rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${doc.original_name}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+          <span style="font-family:var(--font-mono);font-size:0.68rem;color:${ocrOk ? 'var(--neon-green)' : 'var(--neon-red)'};">OCR ${ocrOk ? '✓' : '✗'}</span>
+          <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);">${formatDate(doc.created_at)}</span>
+        </div>
+      `;
+      item.addEventListener('mouseenter', () => item.style.borderColor = border);
+      item.addEventListener('mouseleave', () => item.style.borderColor = 'var(--border)');
+      item.addEventListener('click', () => openDocumentModal(doc.id));
+      list.appendChild(item);
+    });
+
+    section.appendChild(list);
+  }
+
+  content.appendChild(section);
+
+  // ── Zona de eliminación de etiqueta
+  const deleteZone = document.createElement('div');
+  deleteZone.className = 'modal__delete-zone';
+  deleteZone.innerHTML = `<button class="btn btn--danger" id="btnDeleteTagFromModal">Eliminar etiqueta</button>`;
+  content.appendChild(deleteZone);
+
+  deleteZone.querySelector('#btnDeleteTagFromModal').addEventListener('click', async () => {
+    if (!confirm(`¿Eliminar la etiqueta "${tag.name}"? Se desasociará de ${docs.length} documento(s).`)) return;
+    try {
+      await API.delete(`/tags/${tag.id}`);
+      closeModal();
+      showToast(`Etiqueta "${tag.name}" eliminada`, 'success');
+      loadTags();
+      loadStats();
+    } catch (err) {
+      showToast(`Error: ${err.message}`, 'error');
+    }
+  });
 }
 
 function initTagsView() {
@@ -695,6 +918,7 @@ function renderModal(doc, allTags) {
 function closeModal() {
   document.getElementById('modalOverlay').hidden = true;
   State.currentDocId = null;
+  State.currentTagId = null;
 }
 
 /* ════════════════════════════════════════════════════════════════════════
